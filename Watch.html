@@ -1,0 +1,101 @@
+<!doctype html>
+<html lang="en-GB"><meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; connect-src 'none'; base-uri 'none'; form-action 'none'">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Watch | Local assistant</title>
+<style>
+*{box-sizing:border-box}body{margin:5vh auto;max-width:850px;padding:20px;background:#f4f6f3;color:#183634;font:16px/1.5 system-ui}header,.row{display:flex;align-items:center;gap:12px;flex-wrap:wrap}header{justify-content:space-between;border-bottom:1px solid #bdccc7;padding-bottom:16px}b,small{letter-spacing:.08em}h1{font-size:clamp(28px,5vw,44px);letter-spacing:-.045em;margin:30px 0 0}h2{font-size:20px;margin:0 0 12px}section{background:white;border:1px solid #d6e1db;border-radius:16px;padding:22px;margin:16px 0}button,input{font:inherit;border-radius:8px;padding:9px;border:1px solid #9fb4ae;max-width:100%}button{cursor:pointer;background:#126251;color:white;border:none;padding:11px 16px}button:hover{background:#183634}#stop{background:#893628}#quiet{width:76px}p{color:#48625f}li{padding:8px 0;overflow-wrap:anywhere}#alerts{border-left:5px solid #e0a445}#status{overflow-wrap:anywhere}label{display:block}small{font-size:12px}#checks{font-size:14px}
+</style>
+<header><b>WATCH &nbsp; / &nbsp; 01</b><small>LOCAL · SESSION ONLY</small><button id="stop">Stop &amp; forget</button></header>
+<h1>What needs attention?</h1>
+<p>Keep this window open. Closing it ends the session. No sign-in, uploads or saved settings.</p>
+<section id="alerts" hidden><h2>Needs a look</h2><ul id="feed" aria-live="polite"></ul><button id="clear">Dismiss alerts</button></section>
+<section><h2>Watch a working folder</h2>
+<p>Choose a single output folder. Watch checks names, sizes and modification times every 30 seconds. It skips subfolders and never opens file contents. Only choose a folder you are comfortable sharing with this page.</p>
+<div class="row"><button id="pick">Choose folder</button><label>Flag after <input type="number" min="1" max="1440" value="15" id="quiet"> quiet minutes</label></div>
+<p id="status" role="status">No folder selected</p><div id="checks"></div></section>
+<section><h2>Remember a follow-up</h2><div class="row"><input id="task" aria-label="Follow-up" placeholder="Check the export" maxlength="90"><input id="due" aria-label="Local reminder time" type="datetime-local"><button id="add">Remind me</button></div><ul id="pending"></ul></section>
+<div class="row"><button id="demo">Test an alert</button><label><input id="sound" type="checkbox"> Sound on alert</label></div>
+<p>Alerts appear here and in the tab title. A sleeping device or background tab can delay checks. Quiet files alone cannot confirm a stalled job.</p>
+<script>
+'use strict';
+const el=id=>document.getElementById(id);
+let session=0, folder=null, prior=null, last=0, warned=false, busy=false, reminders=[], audio=null;
+const stamp=()=>new Date().toLocaleTimeString('en-GB');
+function clearFeed(){el('feed').replaceChildren();el('alerts').hidden=true;document.title='Watch | Local assistant'}
+function notify(message){
+ const li=document.createElement('li');li.textContent=stamp()+'  '+message;
+ const feed=el('feed');feed.prepend(li);if(feed.children.length>30)feed.lastChild.remove();
+ el('alerts').hidden=false;document.title='('+feed.children.length+') Needs attention | Watch';
+ if(audio && el('sound').checked){const tone=audio.createOscillator(), gain=audio.createGain();gain.gain.value=.05;tone.connect(gain).connect(audio.destination);tone.start();tone.stop(audio.currentTime+.2)}
+}
+function resetFolder(){
+ session++;folder=prior=null;last=0;warned=busy=false;
+ el('checks').textContent='';el('status').textContent='No folder selected';
+}
+async function scan(){
+ if(!folder||busy)return;
+ const token=session, active=folder;busy=true;
+ try{
+  const current=new Map();let entries=0;
+  for await(const [name,h] of active.entries()){
+   if(token!==session)return;
+   if(++entries>500)throw Error('limit');
+   if(h.kind!=='file')continue;
+   const f=await h.getFile();
+   current.set(name,f.size+'-'+f.lastModified);
+  }
+  if(token!==session)return;
+  const now=Date.now();
+  if(prior){
+   const changes=[...current].filter(([n,v])=>prior.get(n)!==v).map(([n])=>n);
+   const removed=[...prior.keys()].filter(n=>!current.has(n)).length;
+   if(changes.length||removed){
+    last=now;warned=false;
+    notify(active.name+' — '+changes.length+' new or updated, '+removed+' removed. '+changes.slice(0,3).join(', '));
+   }else if(!warned&&el('quiet').checkValidity()&&Number(el('quiet').value)>0&&now-last>=60000*Number(el('quiet').value)){
+    warned=true;notify(active.name+' — no visible changes for '+Math.floor((now-last)/60000)+' min. Check progress in the application.');
+   }
+  }else last=now;
+  prior=current;el('status').textContent=active.name+' · '+current.size+' files · checked '+stamp();
+  const tools=['dive','dive-launcher','dive-mcp','dive-runtime','dive-broker','dive-approval','dive-supervisor'];
+  const names=new Set([...current.keys()].map(n=>n.toLowerCase()));
+  const missing=tools.filter(n=>!names.has(n+'.exe'));
+  el('checks').textContent=missing.length===tools.length?'':'Dive portable layout · '+(missing.length?'Missing '+missing.join(', '):'All seven executable names present')+'. Names only. Nothing launched or authenticated.';
+ }catch(e){
+  if(token!==session)return;
+  resetFolder();notify(e.message==='limit'?'Watch stopped. Choose a smaller folder (500 entries maximum).':'Folder check failed. Watch stopped. Select the folder again.');
+ }finally{if(token===session)busy=false}
+}
+el('pick').onclick=async()=>{
+ const token=session;
+ try{const f=await window.showDirectoryPicker({mode:'read'});if(token!==session)return;resetFolder();folder=f;el('status').textContent='Checking…';await scan()}
+ catch(e){if(token===session&&e.name!=='AbortError')notify('Folder selection unavailable. Try opening this file in desktop Edge or Chrome and selecting a dedicated project folder.')}
+};
+function render(){
+ el('pending').replaceChildren();
+ for(const r of reminders){
+  const li=document.createElement('li'), cancel=document.createElement('button');
+  li.textContent=r.name+' · '+new Date(r.time).toLocaleString('en-GB')+' ';
+  cancel.textContent='Cancel';cancel.onclick=()=>{reminders=reminders.filter(x=>x!==r);render()};
+  li.append(cancel);el('pending').append(li)
+ }
+}
+function checkDue(){
+ const now=Date.now(), due=reminders.filter(r=>r.time<=now);
+ if(due.length){reminders=reminders.filter(r=>r.time>now);render();due.forEach(r=>notify(r.name))}
+}
+el('add').onclick=()=>{
+ const name=el('task').value.trim(),time=new Date(el('due').value).getTime();
+ if(!name||!Number.isFinite(time))return notify('Enter a follow-up and local date and time.');
+ reminders.push({name,time});el('task').value=el('due').value='';render();checkDue()
+};
+el('sound').onchange=()=>{if(el('sound').checked){audio??=new AudioContext();audio.resume()}};
+el('demo').onclick=()=>notify('Test only — an export folder has gone quiet.');
+el('clear').onclick=clearFeed;
+const poll=setInterval(scan,30000), clock=setInterval(checkDue,5000);
+el('stop').onclick=()=>{
+ clearInterval(poll);clearInterval(clock);resetFolder();reminders=[];render();clearFeed();if(audio)audio.close();audio=null;
+ document.body.replaceChildren();const h=document.createElement('h1');h.textContent='Stopped. Close this tab to finish.';document.body.append(h)
+};
+</script></html>
