@@ -1,4 +1,20 @@
-# Watch for Windows
+# Watch 0.2 | One-off visual help on Windows
+
+Download the [project ZIP](https://github.com/tiveroz/dive-makeup/archive/refs/heads/main.zip). Stop the previous copy, extract to a fresh local folder, then run Windows/Start.cmd. Keep the old folder until the new one passes the tests. Do not run as administrator.
+
+**Manual route** Select area for ChatGPT hides Watch. Confirm, drag over a harmless area, review the actual pixels and choose copy or discard. Press Esc to cancel. Paste into a chat with Ctrl+V and review before sending. Only the preview determines what will be shared, particularly on scaled displays. Clipboard history and sync can retain copies. No automatic posting or account access.
+
+**Reminder test** Click Test reminder in 30s. Check the local activity list for REMINDER FIRED even if Windows suppresses the generic banner. Folder polling remains every 15 seconds.
+
+**Optional experimental Desktop plugin** Run Windows/MakePlugin.cmd after a successful build. It creates WatchDesktop.zip containing only two JSON files including your absolute executable path. Keep this private, check the path before installing and never commit the ZIP. If available in your account, use Plugins > Add ZIP file on ChatGPT web, then enable the plugin in ChatGPT Desktop on this computer. The web chat alone cannot run the local tools. If unavailable use the manual route. Do not publish the plugin.
+
+1. Keep Watch visible. Ask the Desktop plugin to call watch_status only. No image is requested.
+2. Ask for watch_selection and discard the first request. Verify that no image arrives. Then explicitly request a second selection with harmless content and approve the preview. An approved image goes to the requesting client and may be sent to its provider. Decline unexpected requests. There is no client identity verification in the preview.
+3. Hide Watch to pause new selections. The local stdio helper has no desktop action tools. It can stay idle while connected. Disable and remove the plugin in ChatGPT, exit Desktop, then use Stop.cmd before rebuilding or Remove.cmd before deleting this folder and ZIPs. Check Task Manager for WatchPilot.exe. Account records and sent chats are independent of local removal.
+
+This is a separate Watch implementation. The only upstream Dive connection is diagnostic report import. No automatic observation, app history recording, desktop input, API key or MCP execution consent for Dive. This version needs Windows and Desktop testing. The build self-test checks tool discovery, not end-to-end plugin operation.
+
+## Folder monitoring
 
 Download the [source ZIP](https://github.com/tiveroz/dive-makeup/archive/refs/heads/main.zip) and extract it into a fresh local folder. Open Windows and double-click Start.cmd as your ordinary user. Requires the Windows .NET Framework 4.x compiler and WinForms. No installer, NuGet packages, administrator rights or policy changes. If Windows blocks execution, stop and review the warning.
 
@@ -10,11 +26,11 @@ Start compiles Watch.cs into WatchPilot.exe in that folder and runs --test befor
 4. Optional quiet alert applies to every watched folder. Set 1 minute to test, or 0 to disable. A quiet folder does not prove a stalled process. Reminders and monitoring require an awake PC and an open Watch session.
 5. Close the window or use Stop and exit in the tray. Stop.cmd independently targets only WatchPilot.exe running from this folder. Remove.cmd calls Stop, deletes the generated executable and checks its absence. Delete the extracted project and ZIP to finish. Windows may retain standard notification, file history or execution records.
 
-Only direct file names, sizes and modification times are compared. Reparse point files are skipped. Maximum 25,000 files per folder. Temporary downloads may appear, brief changes between checks may be missed and a failed scan resets the baseline. No Watch database, autostart, network client, screen capture or credentials. Choose local folders to avoid network shares or cloud sync. Names and reminder text appear in the local window.
+Only direct file names, sizes and modification times are compared. Reparse point files are skipped. Maximum 25,000 files per folder. Temporary downloads may appear, brief changes between checks may be missed and a failed scan resets the baseline. No Watch database, autostart, network client, continuous capture or credentials. Choose local folders to avoid network shares or cloud sync. Names and reminder text appear in the local window.
 
 ## Dive support
 
-Read Dive report accepts a manually selected JSON report from the upstream dive-launcher --doctor --json command. It reads the selected report contents, shows failed check IDs and never executes proposed fixes. This optional integration uses the [upstream diagnostic schema](https://github.com/web-casa/divemakeup/blob/f767e2d9c00d81adfc9ac87b578ab79f4241f739/internal/launcher/diagnostics_v040.go). No Dive binaries are included or started. No AI or MCP connection is active.
+Read Dive report accepts a manually selected JSON report from the upstream dive-launcher --doctor --json command. It reads the selected report contents, shows failed check IDs and never executes proposed fixes. This optional integration uses the [upstream diagnostic schema](https://github.com/web-casa/divemakeup/blob/f767e2d9c00d81adfc9ac87b578ab79f4241f739/internal/launcher/diagnostics_v040.go). No Dive binaries are included or started. The optional Watch plugin is independent.
 
 ## Earlier browser prototype (restricted folders)
 
